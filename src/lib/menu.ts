@@ -1,3 +1,4 @@
+// 【雛形の見本メニュー】初回ビルドで顧客仕様のメニューに置き換える。顧客の既存システムではない。
 import type { ComponentType } from "react";
 import { IconOrder, IconPlus, IconMaster, IconSettings, IconUsers } from "@/components/icons";
 import type { Level } from "@/lib/perm";
