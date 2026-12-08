@@ -1,3 +1,4 @@
+// 【雛形の見本画面】初回ビルドで顧客仕様の画面に置き換える。顧客の既存システムではない。
 import Link from "next/link";
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/ui/PageHeader";
