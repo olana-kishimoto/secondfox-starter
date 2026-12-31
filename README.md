@@ -87,9 +87,11 @@ SecondFox がお客様のシステムを新規作成するときの「元」に�
 
   既存の `cases` / `customers` は 0003 でフィーチャーベースのポリシーに置き換え済み。
 - **画面**：`/settings/users`（ユーザー管理：ユーザー追加・役割割り当て・パスワードリセット・有効化/無効化）、`/settings/roles`（権限マスタ：役割ごとの機能水準の編集）。どちらも対応する機能の `manage` 水準が必要。
-- **最初の管理者**：Supabase Authentication → Users でユーザーを作る。次に SQL エディタで以下を実行し、管理者ロールに紐付ける（`email` を置き換えること）。この1人がいないと、ユーザー管理・権限マスタ画面は誰も開けない。
+- **最初の管理者**：Supabase Authentication → Users でユーザーを作る（この時点では「担当者」になる）。次に SQL Editor で下の文を流し、管理者の役割に上げる。1行返れば成功。0行なら、メールアドレスを確かめる。この1人がいないと、ユーザー管理・権限マスタ画面は誰も開けない。2人目からは `/settings/users` で足す。
   ```sql
-  update profiles set role_id = '00000000-0000-4000-9000-000000000001' where email = 'you@example.com';
+  update profiles set role_id = '00000000-0000-4000-9000-000000000001'
+   where lower(email) = lower('<最初の管理者のメールアドレス>')
+  returning email, role_id;
   ```
 
 テスト：`npm test`（境界チェック・権限判定・IP ゲート・ミドルウェア・RSC 境界・フォーム契約・マスタ CRUD の全テストをまとめて実行）。新しいテストスクリプトを追加したときは `package.json` の `"test"` にも必ず追記すること。
@@ -101,10 +103,17 @@ src/app/(app) 配下に画面（page.tsx）を追加・変更したときは、�
 
 ## 開発
 
+鍵（Supabase のキー、`ACCESS_KEYS`、`ACCESS_COOKIE_SECRET` など）は、手元のファイル（`.env.local` など）に置かない。
+
+手元で確かめるのは、ここまで。どれも鍵なしで動く。
+
 ```
 npm install
-npm run dev
-npm run typecheck && npm run build
+npm run typecheck
+npm test
+npm run test:rls
 ```
 
-入口のアクセスコードを有効にするときは `ACCESS_ENABLED=true`・`ACCESS_KEYS`・`ACCESS_COOKIE_SECRET` を Vercel の環境変数に入れる。
+`npm run build` は、CI（`.github/workflows/tests.yml`）と同じ仮の値を、コマンドの環境変数で渡して動かす。ファイルには書かない。
+
+画面を動かして確かめるのは、鍵が Vercel の環境変数に入っている、確認用の環境（プレビュー）で行う。入口のアクセスコードを有効にするときは、`ACCESS_ENABLED=true`・`ACCESS_KEYS`・`ACCESS_COOKIE_SECRET` を Vercel の環境変数に入れて、デプロイし直す。
