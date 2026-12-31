@@ -41,5 +41,12 @@ eq("double quote",       csvEscape('say "hi"'),     '"say ""hi"""');
 eq("null",               csvEscape(null),           '""');
 eq("undefined",          csvEscape(undefined),      '""');
 
+// タブ・CR で始まる値は ' プレフィックス
+eq("tab prefix",         csvEscape("\tvalue"),       '"\'\tvalue"');
+eq("CR prefix",          csvEscape("\rvalue"),        '"\'\rvalue"');
+
+// 正の整数は ' を付けない
+eq("number 1200",        csvEscape(1200),            '"1200"');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

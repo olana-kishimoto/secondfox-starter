@@ -87,8 +87,10 @@ SecondFox がお客様のシステムを新規作成するときの「元」に�
 
   既存の `cases` / `customers` は 0003 でフィーチャーベースのポリシーに置き換え済み。
 - **画面**：`/settings/users`（ユーザー管理：ユーザー追加・役割割り当て・パスワードリセット・有効化/無効化）、`/settings/roles`（権限マスタ：役割ごとの機能水準の編集）。どちらも対応する機能の `manage` 水準が必要。
-- **最初の管理者**：Supabase Authentication → Users でユーザーを作るとき、**Additional metadata** に `{"role":"admin"}` を入れる。`_auto_profile` トリガが自動でプロフィールを作り、管理者として紐付ける。この1人がいないと、ユーザー管理・権限マスタ画面は誰も開けない。
-- 0003 が未適用でも、既存の画面（0002 まで）は動く。
+- **最初の管理者**：Supabase Authentication → Users でユーザーを作る。次に SQL エディタで以下を実行し、管理者ロールに紐付ける（`email` を置き換えること）。この1人がいないと、ユーザー管理・権限マスタ画面は誰も開けない。
+  ```sql
+  update profiles set role_id = '00000000-0000-4000-9000-000000000001' where email = 'you@example.com';
+  ```
 
 テスト：`npm test`（境界チェック・権限判定・IP ゲート・ミドルウェア・RSC 境界・フォーム契約・マスタ CRUD の全テストをまとめて実行）。新しいテストスクリプトを追加したときは `package.json` の `"test"` にも必ず追記すること。
 RLS 否定テスト（`npm run test:rls`）は pglite ベースの独立ジョブ（Docker 不要）。CI は `.github/workflows/rls.yml` が担当する。
@@ -101,10 +103,8 @@ src/app/(app) 配下に画面（page.tsx）を追加・変更したときは、�
 
 ```
 npm install
-vercel link                   # 初回のみ。Vercel プロジェクトとリンクする
-vercel env pull .env.local    # 鍵を手入力せず Vercel から取得（.gitignore 済み）
 npm run dev
 npm run typecheck && npm run build
 ```
 
-入口のアクセスコードを有効にするときは `ACCESS_ENABLED=true`・`ACCESS_KEYS`・`ACCESS_COOKIE_SECRET` を Vercel の環境変数に入れ、再度 `vercel env pull` する。
+入口のアクセスコードを有効にするときは `ACCESS_ENABLED=true`・`ACCESS_KEYS`・`ACCESS_COOKIE_SECRET` を Vercel の環境変数に入れる。
