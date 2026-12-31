@@ -38,7 +38,7 @@ SecondFox がお客様のシステムを新規作成するときの「元」に�
 - `src/middleware.ts` … 入口のアクセスコード（任意・既定OFF）＋ログイン確認の2段。`src/app/login/`（ログイン）、`src/app/(app)/account/`（パスワード変更）。
 - `src/lib/` … `password`（パスワード条件）、`format` / `labels` / `errors/db-error` / `fold-search` / `csv` / `csv-escape` / `cn` / `redirect` / `menu` / `app-info`（システム名）と、`supabase/`（`server.ts` = ログイン中の利用者として動く標準の入口、`middleware.ts` = ログイン確認、`client.ts`、`admin.ts` = 特権操作だけの service_role）。
 - `src/app/api/health/route.ts` … 死活監視の口（DB に軽く1本届くことまで確かめ、`{ ok }` だけ返す。落ちていれば 503）。ログインやアクセスコードのゲートを足したら、ここは必ず除外すること。
-- `supabase/migrations/0001_init.sql` … 見本が動く最小スキーマ（`customers` / `cases` / `search_templates`）。全テーブル RLS 有効・明示 GRANT つき。`0002_auth_rls.sql` で「ログイン済みだけ読み書き可」に作り直す。初期データ（顧客5・案件42）は本番に出す前に消してよい。
+- `supabase/migrations/0001_init.sql` … 見本が動く最小スキーマ（`customers` / `cases` / `search_templates`）。全テーブル RLS 有効・明示 GRANT つき。`0002_auth_rls.sql` で「ログイン済みだけ読み書き可」に作り直す。デモデータ（顧客5・案件42）は `supabase/seed/demo.sql` にあり、マイグレーションには含まない（`npm run seed:demo` で流す。本番には流さない）。
 
 ## アクセス制御（焼き込み済みの型）
 
@@ -63,27 +63,32 @@ SecondFox がお客様のシステムを新規作成するときの「元」に�
 
 - **Supabase の Auth で「サインアップ（新規登録）」を無効にする**（Authentication → Sign In / Providers → "Allow new users to sign up" を OFF）。anon キーはブラウザに配られるため、これを OFF にしないと誰でもアカウントを作って「ログイン済み」になり、RLS を通れてしまう。パスワードの最小長も12に設定し、可能なら漏洩パスワードの拒否を有効にする。
 - **初期ユーザーは Supabase で作る**（Authentication → Users → Add user、またはプロビジョニング時に Auth の Admin API で作る）。自己登録はさせない。メール確認済みで作り、仮パスワードは本人に安全な方法で渡す（DB・ログに残さない）。本人は `/account` で変更する。
-  - 雛形にはユーザー追加の画面は入れていない（利用者そのものは Supabase で作る）。役割の割り当ては、下の「役割と権限」の画面でできる。
+  - ユーザーの追加・役割割り当て・パスワードリセット・有効化/無効化は `/settings/users`（下の「役割と権限」の画面）でできる。
 - 入口のアクセスコードを使うときだけ、`ACCESS_ENABLED=true`・`ACCESS_KEYS`（アクセスコード。内部的には32桁）・`ACCESS_COOKIE_SECRET` を Vercel に入れる（既定は入口OFFで、入れなくてもログイン画面に進む）。Supabase の3つ以外は自動では入らない。
 
 ## 役割と権限（認証の内側の出し分け）
 
 入口のアクセスコード・ログイン・0002 の RLS は変えず、その**上に足す**土台です（`supabase/migrations/0003_roles.sql`）。営業・経理などの具体的な役割は入れていません。**各システムが自分の役割を決めて使います。**
 
-- **役割はデータ**：`roles`（役割の一覧）と `profiles`（利用者ごとの役割。1人1役割・行が無ければ「役割なし」）。決め打ちの enum にしない。`admin` だけは予約の特別役割＝全部見える。既定の種は `admin`（管理者）と `staff`（担当者）の2つだけ。
-- **判定（サーバー）**：`src/lib/roles.ts` の `currentRole()` / `isAdmin()` / `hasRole("sales", …)` / `requireRole("sales")` / `requireAdmin()`。レイアウト・ページ・Server Action で使う。ページや Server Action の**最初**で `requireRole(...)` を呼び、操作そのものを止める。純関数は `src/lib/roles-core.ts`。
-- **見た目の出し分け**：`src/lib/menu.ts` の項目に `roles: ["sales"]` を付けると、その役割（と管理者）にだけ出る（`roles: []` なら管理者だけ）。付けない項目は、ログイン済みなら全員に出る（従来どおり）。
+- **役割はデータ**：`roles`（役割の一覧）・`features`（画面/機能キー一覧）・`role_permissions`（役割×機能のアクセス水準）・`profiles`（利用者ごとの役割。1人1役割・行が無ければ「役割なし」）。アクセス水準は `none / view / edit / manage` の4段階。`is_system = true` の役割（既定の「管理者」）は全機能で常に `manage`。
+- **判定（サーバー）**：
+  - DB 関数 `current_level(feature)` → `'none'|'view'|'edit'|'manage'`
+  - DB 関数 `has_level(feature, min)` → boolean
+  - DB 関数 `my_perms()` → jsonb（全機能→水準のマップ。1往復で取れる）
+  - `src/lib/perm.ts` の `getMyPerms()` で取得し、`src/lib/can.ts` の `can(perms, feature, minLevel)` で判定。レイアウト・ページ・Server Action の先頭で使う。
+- **見た目の出し分け**：`src/lib/menu.ts` の各項目に `feature` と `minLevel` を付ける。`can(perms, feature, minLevel)` を通らない項目はメニューに出ない。
 - **隠す＝守る、ではない**：メニューやボタンを隠しても、URL を直接開く・操作を直接呼ぶことは止まりません。**守るべきデータは、必ず RLS でも閉じてください。**
-- **RLS の型**：`0003_roles.sql` の `sample_notes` が見本。読むのは「管理者と、列挙した役割だけ」、書くのは管理者だけ。
+- **RLS の書き方**：テーブルごとのポリシーに `has_level('機能キー', '水準')` を使う。
 
   ```sql
-  create policy x_read on x for select to authenticated using (app_has_role(array['sales']));   -- 営業と管理者だけ読める
-  create policy x_write on x for all to authenticated using (app_is_admin()) with check (app_is_admin());
+  create policy x_read on x for select to authenticated using (has_level('orders', 'view'));
+  create policy x_write on x for all to authenticated using (has_level('orders', 'edit')) with check (has_level('orders', 'edit'));
   ```
-  `app_has_role(keys)`（管理者は常に true／役割なしは false）、`app_is_admin()`、`app_role()` を使う。表ごとのポリシーは各システムが書く。既存の `cases` / `customers` は 0002 のまま（ログイン済みなら全員）。絞りたい表だけ作り直す。見本の `sample_notes` は、実際の表ができたら消してよい。
-- **割り当て**：管理者が `/admin/roles`（メニュー「利用者と役割」）で、利用者ごとの役割と、役割の追加ができる。自分で自分の役割は変えられない（RLS）。自分の管理者の役割は外せない。
-- **最初の管理者**：新規作成時に、サーバー側（service_role）で最初の1人を `profiles` に入れる（`insert into profiles (user_id, role) values ('<auth.users の id>', 'admin')`）。この1人がいないと、役割の画面は誰も開けない。仮パスワードなどの秘密は DB・ログに残さない。
-- 0003 が未適用でも、既存の画面は動く（`currentRole()` は「役割なし」を返す）。
+
+  既存の `cases` / `customers` は 0003 でフィーチャーベースのポリシーに置き換え済み。
+- **画面**：`/settings/users`（ユーザー管理：ユーザー追加・役割割り当て・パスワードリセット・有効化/無効化）、`/settings/roles`（権限マスタ：役割ごとの機能水準の編集）。どちらも対応する機能の `manage` 水準が必要。
+- **最初の管理者**：Supabase Authentication → Users でユーザーを作るとき、**Additional metadata** に `{"role":"admin"}` を入れる。`_auto_profile` トリガが自動でプロフィールを作り、管理者として紐付ける。この1人がいないと、ユーザー管理・権限マスタ画面は誰も開けない。
+- 0003 が未適用でも、既存の画面（0002 まで）は動く。
 
 テスト：`npm test`（境界チェック・権限判定・IP ゲート・ミドルウェア・RSC 境界・フォーム契約・マスタ CRUD の全テストをまとめて実行）。新しいテストスクリプトを追加したときは `package.json` の `"test"` にも必ず追記すること。
 RLS 否定テスト（`npm run test:rls`）は pglite ベースの独立ジョブ（Docker 不要）。CI は `.github/workflows/rls.yml` が担当する。
@@ -96,6 +101,10 @@ src/app/(app) 配下に画面（page.tsx）を追加・変更したときは、�
 
 ```
 npm install
-npm run dev       # .env.local に Supabase の値と ACCESS_*。入口は既定で無効（有効にするときだけ ACCESS_ENABLED=true と ACCESS_KEYS）
+vercel link                   # 初回のみ。Vercel プロジェクトとリンクする
+vercel env pull .env.local    # 鍵を手入力せず Vercel から取得（.gitignore 済み）
+npm run dev
 npm run typecheck && npm run build
 ```
+
+入口のアクセスコードを有効にするときは `ACCESS_ENABLED=true`・`ACCESS_KEYS`・`ACCESS_COOKIE_SECRET` を Vercel の環境変数に入れ、再度 `vercel env pull` する。

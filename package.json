@@ -11,7 +11,7 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "npm run check:boundary && npm run test:perm && npm run test:ip-gate && npm run test:middleware-gate && npm run test:noserverfnprops && npm run test:caseform-state && npm run test:master-crud && npm run test:rls && npm run test:smoke-contract",
+    "test": "npm run check:boundary && npm run test:perm && npm run test:ip-gate && npm run test:middleware-gate && npm run test:noserverfnprops && npm run test:caseform-state && npm run test:master-crud && npm run test:csv-escape && npm run test:rls && npm run test:smoke-contract",
     "check:boundary": "node scripts/check-boundary.mjs",
     "test:perm": "node --experimental-strip-types --no-warnings scripts/test-perm.mjs",
     "test:ip-gate": "node --experimental-strip-types --no-warnings scripts/test-ip-gate.mjs",
@@ -19,6 +19,7 @@
     "test:noserverfnprops": "node --no-warnings scripts/test-noserverfnprops.mjs",
     "test:caseform-state": "node --no-warnings scripts/test-caseform-state.mjs",
     "test:master-crud": "node --no-warnings scripts/test-master-crud.mjs",
+    "test:csv-escape": "node --experimental-strip-types --no-warnings scripts/test-csv-escape.mjs",
     "seed:demo": "psql \"$DATABASE_URL\" -f supabase/seed/demo.sql",
     "test:rls": "node scripts/test-rls.mjs",
     "test:smoke-contract": "node --experimental-strip-types --no-warnings scripts/test-smoke-contract.mjs"

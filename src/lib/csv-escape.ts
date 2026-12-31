@@ -5,7 +5,9 @@
  */
 export function csvEscape(value: string | number | null | undefined): string {
   const s = value == null ? "" : String(value);
-  const dangerPrefix = /^[=+\-@\t\r]/.test(s);
+  // 数値型、または純粋な数値形式の文字列（整数・小数・負数）は数式インジェクション対象外
+  const isNumeric = typeof value === "number" || /^-?[0-9]+(\.[0-9]+)?$/.test(s);
+  const dangerPrefix = !isNumeric && /^[=+\-@\t\r]/.test(s);
   const sanitized = dangerPrefix ? "'" + s : s;
   const escaped = sanitized.replace(/"/g, '""');
   return `"${escaped}"`;
